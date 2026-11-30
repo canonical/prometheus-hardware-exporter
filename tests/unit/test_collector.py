@@ -526,10 +526,11 @@ class TestCustomCollector(unittest.TestCase):
         mock_sensor_data = SAMPLE_IPMI_SENSOR_ENTRIES
 
         ipmi_sensors_collector.ipmimonitoring.get_sensor_data.return_value = mock_sensor_data
+        ipmi_sensors_collector.ipmitool.get_mc_info.return_value = {"firmware_revision": "5.80"}
         payloads = ipmi_sensors_collector.collect()
 
         available_metrics = [spec.name for spec in ipmi_sensors_collector.specifications]
-        self.assertEqual(len(list(payloads)), len(mock_sensor_data) + 1)
+        self.assertEqual(len(list(payloads)), len(mock_sensor_data) + 3)
         for payload in payloads:
             self.assertIn(payload.name, available_metrics)
 
