@@ -435,12 +435,25 @@ class IpmiSensorsCollector(BlockingCollector):
     def __init__(self, config: Config) -> None:
         """Initialize the collector."""
         self.ipmimonitoring = IpmiMonitoring(config)
+        self.ipmitool = IpmiTool(config)
         super().__init__(config)
 
     @property
     def specifications(self) -> List[Specification]:
         """Define ipmi sensors metrics specs."""
         return [
+            Specification(
+                name="ipmitool_mc_info_success",
+                documentation="Indicates if `ipmitool mc info` succeeded or not",
+                labels=["bmc_host"],
+                metric_class=GaugeMetricFamily,
+            ),
+            Specification(
+                name="ipmi_bmc",  # will append "_info" internally
+                documentation="BMC information obtained from `ipmitool mc info`",
+                labels=["bmc_host"],
+                metric_class=InfoMetricFamily,
+            ),
             Specification(
                 name="ipmi_temperature_celsius",
                 documentation="Temperature measure from temperature sensors",
@@ -496,11 +509,28 @@ class IpmiSensorsCollector(BlockingCollector):
         bmc_host = self.config.hostname or "unknown"
         sensor_data = self.ipmimonitoring.get_sensor_data()
 
+        # `ipmitool mc info` is independent from `ipmimonitoring` sensor output, so we can
+        # still attempt to export BMC info (including firmware revision) even when
+        # sensor collection fails or returns no rows.
+        bmc_data = self.ipmitool.get_mc_info()
+        payloads = [
+            Payload(
+                name="ipmimonitoring_command_success",
+                value=1.0 if sensor_data else 0.0,
+                labels=[bmc_host],
+            ),
+            Payload(
+                name="ipmitool_mc_info_success",
+                value=1.0 if bmc_data else 0.0,
+                labels=[bmc_host],
+            ),
+        ]
+        if bmc_data:
+            payloads.append(Payload(name="ipmi_bmc", value=bmc_data, labels=[bmc_host]))
+
         if not sensor_data:
             logger.error("Failed to get ipmi sensor data.")
-            return [Payload(name="ipmimonitoring_command_success", value=0.0, labels=[bmc_host])]
-
-        payloads = [Payload(name="ipmimonitoring_command_success", value=1.0, labels=[bmc_host])]
+            return payloads
         for sensor_data_item in sensor_data:
             current_item_unit = sensor_data_item.get("Units")
             if current_item_unit == "C":

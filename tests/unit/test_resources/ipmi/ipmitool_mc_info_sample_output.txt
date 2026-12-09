@@ -1,0 +1,18 @@
+Device ID                 : 32
+Device Revision           : 0
+Firmware Revision         : 5.80
+IPMI Version              : 2.0
+Manufacturer ID           : 19046
+Manufacturer Name         : Unknown (0x4A66)
+Product ID                : 1588 (0x0634)
+Product Name              : Unknown (0x634)
+Device Available          : yes
+Provides Device SDRs      : no
+Additional Device Support :
+    Sensor Device
+    SDR Repository Device
+    SEL Device
+    FRU Inventory Device
+    IPMB Event Receiver
+    IPMB Event Generator
+    Chassis Device
