@@ -17,6 +17,18 @@ class IpmiTool(Command):
     prefix = ""
     command = "ipmitool"
 
+    _MC_INFO_LABELS = {
+        "Device ID": "device_id",
+        "Device Revision": "device_revision",
+        "Firmware Revision": "firmware_revision",
+        "IPMI Version": "ipmi_version",
+        "Manufacturer ID": "manufacturer_id",
+        "Manufacturer Name": "manufacturer_name",
+        "Product ID": "product_id",
+        "Product Name": "product_name",
+        "Device Available": "device_available",
+    }
+
     def get_ps_redundancy(self) -> Tuple[bool, bool]:
         """Get power supply redundancy.
 
@@ -52,6 +64,33 @@ class IpmiTool(Command):
                 _, ip_address = line.split(":", 1)
                 return ip_address.strip()
         return None
+
+    def get_mc_info(self) -> Dict[str, str]:
+        """Get BMC information via `ipmitool mc info`.
+
+        Returns:
+            A dict of parsed fields from `ipmitool mc info`, or {}.
+        """
+        args = ["mc", "info", *ipmitool_over_lan_args(self.config)]
+        result = self(" ".join(args))
+        if result.error:
+            logger.error(result.error)
+            return {}
+
+        payload: Dict[str, str] = {}
+        for line in result.data.splitlines():
+            if ":" not in line:
+                continue
+            key, value = line.split(":", 1)
+            key = key.strip()
+            value = value.strip()
+            if not value:
+                continue
+            label = self._MC_INFO_LABELS.get(key)
+            if label:
+                payload[label] = value
+
+        return payload
 
 
 class IpmiDcmi(Command):
